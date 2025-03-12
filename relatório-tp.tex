@@ -1,0 +1,278 @@
+\documentclass[12pt, a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{babel}
+\usepackage{geometry}
+\geometry{a4paper, left=3cm, right=2cm, top=3cm, bottom=2cm}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{indentfirst}
+\usepackage{url}
+\usepackage{hyperref}
+
+\title{Relatório Acadêmico: Organização de Peças de Dominó}
+\author{Thiago Henrique de Oliveira Gonçalves \\ Wendel Cauã Silva de Oliveira}
+\date{Ouro Preto, 2025}
+
+\begin{document}
+
+\maketitle
+
+\section{Introdução}
+Neste trabalho prático, desenvolvemos um algoritmo para resolver o problema de organização de peças de dominó. O objetivo principal é determinar se é possível organizar um conjunto de peças de dominó em uma sequência válida. Além disso, caso exista uma solução, o algoritmo é capaz de exibir a sequência válida encontrada.
+
+O problema foi abordado utilizando estruturas de dados como listas encadeadas e técnicas de recursão para explorar as possíveis combinações de peças. O presente relatório descreve a implementação do algoritmo, as estruturas de dados utilizadas, as funções desenvolvidas e os desafios enfrentados durante o desenvolvimento. Também são apresentados os resultados obtidos e uma análise do desempenho da solução proposta.
+
+\section{Estruturas de Dados Utilizadas}
+
+Para representar as peças de dominó, utilizamos uma lista encadeada simples. Cada nó da lista contém:
+
+\begin{itemize}
+    \item Dois valores inteiros (\texttt{x} e \texttt{y}), que representam os lados da peça.
+    \item Um ponteiro para o próximo nó (\texttt{prox}).
+    \item Um campo auxiliar (\texttt{usada}) para marcar se a peça já foi utilizada em uma tentativa de solução.
+\end{itemize}
+
+\begin{verbatim}
+typedef struct Peca {
+    int x, y;
+    struct Peca *prox;
+    int usada;
+} Peca;
+\end{verbatim}
+
+\subsection{Estrutura Domino}
+A estrutura \texttt{Domino} gerencia a lista de peças e a solução encontrada:
+
+\begin{itemize}
+    \item \texttt{Peca *inicio}: Ponteiro para o início da lista de peças.
+    \item \texttt{Peca *solucao[TOTPECAS]}: Array para armazenar a sequência válida de peças.
+    \item \texttt{int npecas}: Contador de peças na lista.
+\end{itemize}
+
+\begin{verbatim}
+typedef struct {
+    Peca *inicio;
+    Peca *solucao[TOTPECAS];
+    int npecas;
+} Domino;
+\end{verbatim}
+
+\section{Funções Implementadas}
+
+\subsection{DominoCria}
+Esta função aloca memória para a estrutura \texttt{Domino} e inicializa seus campos. Retorna um ponteiro para a estrutura criada.
+
+\begin{verbatim}
+Domino *DominoCria() {
+    Domino *dom = (Domino *)malloc(sizeof(Domino));
+    if (!dom) {
+        printf("ERRO: memória não alocada!\n");
+        exit(1);
+    }
+    dom->inicio = NULL;
+    dom->npecas = 0;
+    return dom;
+}
+\end{verbatim}
+
+\subsection{DominoDestroi}
+Libera a memória alocada para a lista de peças e para a estrutura \texttt{Domino}.
+
+\begin{verbatim}
+void DominoDestroi(Domino *dom) {
+    Peca *atual = dom->inicio;
+    while (atual) {
+        Peca *prox = atual->prox;
+        free(atual);
+        atual = prox;
+    }
+    free(dom);
+}
+\end{verbatim}
+
+\subsection{DominoAdicionaPeca}
+Adiciona uma nova peça ao final da lista de peças.
+
+\begin{verbatim}
+void DominoAdicionaPeca(Domino *dom, int x, int y) {
+    Peca *nova = (Peca *)malloc(sizeof(Peca));
+    if (!nova) {
+        printf("ERRO: memória não alocada!\n");
+        exit(1);
+    }
+    nova->x = x;
+    nova->y = y;
+    nova->prox = NULL;
+    nova->usada = 0;
+
+    if (!dom->inicio) {
+        dom->inicio = nova;
+    } else {
+        Peca *atual = dom->inicio;
+        while (atual->prox)
+            atual = atual->prox;
+        atual->prox = nova;
+    }
+}
+\end{verbatim}
+
+\subsection{DominoResolve}
+Função recursiva que tenta encontrar uma sequência válida de peças. Utiliza backtracking para testar todas as combinações possíveis.
+
+\begin{verbatim}
+int DominoResolve(Peca *atual, Peca *inicio, int usadas, int total, Domino *dom) {
+    dom->solucao[usadas - 1] = atual;
+
+    if (usadas == total) 
+        return 1;
+
+    Peca *p = inicio;
+    while (p) {
+        if (!p->usada) {
+            if (atual->y == p->x) {
+                p->usada = 1;
+                if (DominoResolve(p, inicio, usadas + 1, total, dom)) 
+                    return 1;
+                p->usada = 0;
+            }
+            if (atual->y == p->y) {
+                int temp = p->x;
+                p->x = p->y;
+                p->y = temp;
+
+                p->usada = 1;
+                if (DominoResolve(p, inicio, usadas + 1, total, dom)) 
+                    return 1;
+                p->usada = 0;
+
+                temp = p->x;
+                p->x = p->y;
+                p->y = temp;
+            }
+        }
+        p = p->prox;
+    }
+    return 0;
+}
+\end{verbatim}
+
+\subsection{ContaFrequencia}
+Conta a frequência de cada número (0 a 6) nas peças de dominó.
+
+\begin{verbatim}
+void ContaFrequencia(Domino *dom, int freq[7]) {
+    for (int i = 0; i < 7; i++)
+        freq[i] = 0;
+
+    Peca *p = dom->inicio;
+    while (p) {
+        freq[p->x]++;
+        freq[p->y]++;
+        p = p->prox;
+    }
+}
+\end{verbatim}
+
+\subsection{OrganizaPecas}
+Organiza as peças, colocando aquelas com números de frequência ímpar no início da lista.
+
+\begin{verbatim}
+void OrganizaPecas(Domino *dom, int freq[7]) {
+    Peca *imp = NULL, *par = NULL;
+    Peca **fimImp = &imp, **fimPar = &par;
+    
+    Peca *p = dom->inicio;
+    while (p) {
+        Peca *prox = p->prox;
+        p->prox = NULL;
+        
+        if ((freq[p->x] % 2 == 1) || (freq[p->y] % 2 == 1)) {
+            *fimImp = p;
+            fimImp = &p->prox;
+        } else {
+            *fimPar = p;
+            fimPar = &p->prox;
+        }
+        
+        p = prox;
+    }
+    
+    if (imp) {
+        dom->inicio = imp;
+        *fimImp = par;
+    } else {
+        dom->inicio = par;
+    }
+}
+\end{verbatim}
+
+\subsection{DominoEhPossivelOrganizar}
+Verifica se é possível organizar as peças em uma sequência válida, utilizando as funções auxiliares.
+
+\begin{verbatim}
+int DominoEhPossivelOrganizar(Domino *dom) {
+    if (!dom->inicio) 
+        return 0;
+    
+    int freq[7], countImpares = 0;
+    ContaFrequencia(dom, freq);
+    
+    for (int i = 0; i < 7; i++) {
+        if (freq[i] % 2 == 1) {
+            countImpares++;
+        }
+    }
+    
+    if (countImpares > 2) 
+        return 0;
+    
+    OrganizaPecas(dom, freq);
+    
+    Peca *p = dom->inicio;
+    while (p) {
+        p->usada = 1;
+        if (DominoResolve(p, dom->inicio, 1, dom->npecas, dom)) 
+            return 1;
+        p->usada = 0;
+        p = p->prox;
+    }
+    return 0;
+}
+\end{verbatim}
+
+\subsection{DominoImprime}
+Imprime a sequência válida de peças encontrada.
+
+\begin{verbatim}
+void DominoImprime(Domino *dom) {
+    for (int i = 0; i < dom->npecas; i++) {
+        printf("%d%d", dom->solucao[i]->x, dom->solucao[i]->y);
+        if (i < dom->npecas - 1) 
+            printf("|");
+    }
+    printf("\n");
+}
+\end{verbatim}
+
+\section{Análise e Resultados}
+
+Durante o desenvolvimento do trabalho, enfrentamos desafios importantes, como o gerenciamento de memória, que exigiu a liberação correta de toda memória alocada para evitar vazamentos. A correção de bugs na função \texttt{DominoResolve} também foi crucial, pois pequenos erros poderiam impedir a solução correta e causar loops infinitos. Além disso, a otimização do algoritmo foi essencial para garantir que o tempo de execução fosse viável, evitando testes desnecessários e refinando a busca.
+
+Por fim, utilizamos a ferramenta \texttt{Valgrind} para verificar vazamentos de memória. Todos os testes confirmaram que a memória foi alocada e liberada corretamente.
+
+\section{Conclusão}
+Este trabalho proporcionou uma compreensão mais aprofundada sobre listas encadeadas e recursão. A solução implementada atendeu aos requisitos propostos, demonstrando ser eficiente e correta para o problema de organização de peças de dominó. As principais dificuldades foram relacionadas ao gerenciamento de memória e à otimização do tempo de execução, mas os resultados finais foram satisfatórios.
+
+\section{Referências}
+
+DEV MEDIA. \textbf{Alocação Dinâmica de Memória em C}. Disponível em: \url{https://www.devmedia.com.br/alocacao-dinamica-de-memoria-em-c/30793}. Acesso em: 12 fev. 2025.
+
+TECMUNDO. \textbf{O que é Backtracking e como é usado em programação?} Disponível em: \url{https://www.tecmundo.com.br/programacao/backtracking}. Acesso em: 13 fev. 2025.
+
+TUTORIAIS DEV. \textbf{Otimização de Algoritmos em C: Dicas e Técnicas}. Disponível em: \url{https://www.tutoriaisdev.com/otimizacao-algoritmos-c}. Acesso em: 14 fev. 2025.
+
+UFMG - DEPARTAMENTO DE CIÊNCIA DA COMPUTAÇÃO. \textbf{Estruturas de Dados: Listas Encadeadas}. Disponível em: \url{https://homepages.dcc.ufmg.br/~cunha/teaching/estruturas-de-dados/listas-encadeadas.html}. Acesso em: 8 fev. 2025.
+
+UNIVERSIDADE FEDERAL DO RIO GRANDE DO SUL (UFRGS). \textbf{Recursão e Backtracking}. Disponível em: \url{https://www.inf.ufrgs.br/~alvares/recursao-backtracking.pdf}. Acesso em: 9 fev. 2025.
+
+\end{document}
